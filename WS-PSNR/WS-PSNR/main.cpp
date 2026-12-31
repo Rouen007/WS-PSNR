@@ -41,10 +41,20 @@
  *     ISO/IEC JTC1/SC29/WG11 MPEG2016/M38551, May 2016, Geneva                 
  */
 
+#ifndef _WIN32
+#define _FILE_OFFSET_BITS 64
+#endif
+
 #include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#define WS_FSEEK64 _fseeki64
+#else
+#define WS_FSEEK64 fseeko
+#endif
 
 int main(int argc, char* argv[]) {
 	double getWeight(int form,int i,int j,int width,int height);
@@ -61,6 +71,8 @@ int main(int argc, char* argv[]) {
 
 	char *Comp_File1 = (char *)malloc(sizeof(char)*1000);
 	char *Comp_File2 = (char *)malloc(sizeof(char)*1000);
+	Comp_File1[0] = '\0';
+	Comp_File2[0] = '\0';
 
 	FILE *FpOriginalFile;
 	FILE *FpReconFile;
@@ -82,14 +94,14 @@ int main(int argc, char* argv[]) {
 	}
 	}
 
-	for( iArgIdx = 1; iArgIdx < argc; iArgIdx += 2) {
+	for( iArgIdx = 1; iArgIdx + 1 < argc; iArgIdx += 2) {
 		if      (strcmp("-w", argv[iArgIdx]) == 0)  width      = atoi(argv[iArgIdx + 1]);
 		else if (strcmp("-h", argv[iArgIdx]) == 0)  height     = atoi(argv[iArgIdx + 1]);
 		else if (strcmp("-n", argv[iArgIdx]) == 0)  num_frame  = atoi(argv[iArgIdx + 1]);
 		else if (strcmp("-f", argv[iArgIdx]) == 0)  form       = atoi(argv[iArgIdx + 1]);
 		else if (strcmp("-x", argv[iArgIdx]) == 0)  ColorSpace = atoi(argv[iArgIdx + 1]);
-		else if (strcmp("-o", argv[iArgIdx]) == 0)  strcpy(Comp_File1,     argv[iArgIdx + 1]);
-		else if (strcmp("-r",argv[iArgIdx])  == 0)  strcpy(Comp_File2,    argv[iArgIdx + 1]);
+		else if (strcmp("-o", argv[iArgIdx]) == 0)  { strncpy(Comp_File1, argv[iArgIdx + 1], 999); Comp_File1[999] = '\0'; }
+		else if (strcmp("-r", argv[iArgIdx]) == 0)  { strncpy(Comp_File2, argv[iArgIdx + 1], 999); Comp_File2[999] = '\0'; }
 
 	}
 
@@ -106,7 +118,7 @@ int main(int argc, char* argv[]) {
 		exit(1);
     }
 
-    if (Comp_File1 == NULL || Comp_File2 == NULL) {
+    if (Comp_File1[0] == '\0' || Comp_File2[0] == '\0') {
 		printf("please input the comparative file \n");
 		//system("pause");
 		exit(1);
@@ -138,13 +150,18 @@ int main(int argc, char* argv[]) {
 
 		for(CountFrame = 0;CountFrame < num_frame;CountFrame++) {
 
-			printf("   %d ",CountFrame);
+			printf("   %lld ",CountFrame);
 			FpOriginalFile = fopen(Comp_File1,"rb");
+			if (FpOriginalFile == NULL) {
+				printf("can't open the file %s \n",Comp_File1);
+				//system("pause");
+				exit(1);
+			}
 
-			long long offset= height*width*3/2*CountFrame;
+			long long offset= (long long)height*width*3/2*CountFrame;
 
-			_fseeki64(FpOriginalFile,offset,SEEK_SET);
-			if (fread(OriginalFileBuffer,height*width*3/2,1, FpOriginalFile) != 1) {
+			WS_FSEEK64(FpOriginalFile,offset,SEEK_SET);
+			if (fread(OriginalFileBuffer,(size_t)height*width*3/2,1, FpOriginalFile) != 1) {
 				printf("can't open the file %s \n",Comp_File1);
 				//system("pause");
 				exit(1);
@@ -152,8 +169,13 @@ int main(int argc, char* argv[]) {
 			fclose(FpOriginalFile);
 
 			FpReconFile = fopen(Comp_File2,"rb");
-			_fseeki64(FpReconFile,offset,SEEK_SET);
-			if (fread(ReconFileBuffer,height*width*3/2,1, FpReconFile) != 1) {
+			if (FpReconFile == NULL) {
+				printf("can't open the file %s \n",Comp_File2);
+				//system("pause");
+				exit(1);
+			}
+			WS_FSEEK64(FpReconFile,offset,SEEK_SET);
+			if (fread(ReconFileBuffer,(size_t)height*width*3/2,1, FpReconFile) != 1) {
 				printf("can't open the file %s \n",Comp_File2);
 				//system("pause");
 				exit(1);
@@ -214,21 +236,28 @@ int main(int argc, char* argv[]) {
             printf("    %.4f\n",psrR_V);
             psnr_sphere_V += psrR_V;
 		}
+		free(OriginalFileBuffer);
+		free(ReconFileBuffer);
 
 	}
 	else if (ColorSpace == 2)	{
 		unsigned short *OriginalFileBuffer;
 		unsigned short *ReconFileBuffer;
-		OriginalFileBuffer  =  (unsigned short *)malloc(sizeof(unsigned short)*width*height*3/2);
-		ReconFileBuffer     =  (unsigned short *)malloc(sizeof(unsigned short)*width*height*3/2);
+		OriginalFileBuffer  =  (unsigned short *)malloc(sizeof(unsigned short)*(size_t)width*height*3/2);
+		ReconFileBuffer     =  (unsigned short *)malloc(sizeof(unsigned short)*(size_t)width*height*3/2);
 
 		for(CountFrame = 0;CountFrame < num_frame;CountFrame++) {
-			printf("   %d ",CountFrame);
+			printf("   %lld ",CountFrame);
 			FpOriginalFile = fopen(Comp_File1,"rb");
+			if (FpOriginalFile == NULL) {
+				printf("can't open the file %s \n",Comp_File1);
+				//system("pause");
+				exit(1);
+			}
 
-			long long offset = height*width*3*CountFrame;
-			_fseeki64(FpOriginalFile,offset,SEEK_SET);
-			if (fread(OriginalFileBuffer,height*width*3,1, FpOriginalFile)!=1) {
+			long long offset = (long long)height*width*3*CountFrame;
+			WS_FSEEK64(FpOriginalFile,offset,SEEK_SET);
+			if (fread(OriginalFileBuffer,(size_t)height*width*3,1, FpOriginalFile)!=1) {
 				printf("can't open the file %s \n",Comp_File1);
 				//system("pause");
 				exit(1);
@@ -236,8 +265,13 @@ int main(int argc, char* argv[]) {
 			fclose(FpOriginalFile);
 
 			FpReconFile=fopen(Comp_File2,"rb");
-			_fseeki64(FpReconFile,offset,SEEK_SET);
-			if (fread(ReconFileBuffer,height*width*3,1, FpReconFile)!=1) {
+			if (FpReconFile == NULL) {
+				printf("can't open the file %s \n",Comp_File2);
+				//system("pause");
+				exit(1);
+			}
+			WS_FSEEK64(FpReconFile,offset,SEEK_SET);
+			if (fread(ReconFileBuffer,(size_t)height*width*3,1, FpReconFile)!=1) {
 				printf("can't open the file %s \n",Comp_File2);
 				//system("pause");
 				exit(1);
@@ -298,6 +332,8 @@ int main(int argc, char* argv[]) {
             printf("    %.4f\n",psrR_V);
             psnr_sphere_V += psrR_V;
 		}
+		free(OriginalFileBuffer);
+		free(ReconFileBuffer);
 
 	}
 	else {
@@ -314,7 +350,10 @@ int main(int argc, char* argv[]) {
 	printf("  Average W-PSNR_U = %.4f \n",psnr_sphere_U);
 	printf("  Average W-PSNR_V = %.4f \n\n\n",psnr_sphere_V);
 
+	free(Comp_File1);
+	free(Comp_File2);
 	//system("pause");
+	return 0;
 }
 
 double getWeight(int form,int i,int j,int width,int height){
@@ -332,7 +371,7 @@ double getWeight(int form,int i,int j,int width,int height){
              // 4 4 5 5 6 6
 
 	else if (form == 1) {
-    int ci, cj,r2;
+    int ci = 0, cj = 0, r2;
     double d2;
 
 		if (i < width/3 && j < height/2) {
@@ -355,7 +394,7 @@ double getWeight(int form,int i,int j,int width,int height){
 			ci = 5*width/6;
 			cj = height/4;
 		}
-		else if (i >= 2*width/3 && j > height/2) {
+		else if (i >= 2*width/3 && j >= height/2) {
 			ci = 5*width/6;
 			cj = 3*height/4;
 		}
@@ -375,7 +414,7 @@ double getWeight(int form,int i,int j,int width,int height){
           // 5 5 6 6
 
 	else if (form == 2) {
-    int ci, cj,r2;
+    int ci = 0, cj = 0, r2;
     double d2;
 
 		if (i < width/2 && j < height/3) {
@@ -414,7 +453,7 @@ double getWeight(int form,int i,int j,int width,int height){
   //   1 1 2 2 3 3 4 4 5 5 6 6 
 
 	else if (form == 3) {
-    int ci, cj,r2;
+    int ci = 0, cj = 0, r2;
     double d2;
 
 		if (i < width/6 ) {
@@ -450,7 +489,7 @@ double getWeight(int form,int i,int j,int width,int height){
 
   //======  format4:  Cubic with 1*6 faces  =======  
 	else if (form == 4) {
-		int ci, cj,r2;
+		int ci = 0, cj = 0, r2;
     double d2;
 
 		if (j < height/6 ) {
@@ -493,7 +532,7 @@ double getWeight(int form,int i,int j,int width,int height){
   // 6 6 * * * * * *
   
 	else if (form == 5) {
-    int ci, cj,r2;
+    int ci = 0, cj = 0, r2;
     double d2;
 
 		if (i < width/4 && j < height/3 ) {

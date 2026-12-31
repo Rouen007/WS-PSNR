@@ -1,0 +1,14 @@
+# Build artifacts
+*.o
+*.obj
+*.exe
+*.out
+WS-PSNR/main
+
+# OS / IDE metadata
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+*.sdf
+*.opensdf

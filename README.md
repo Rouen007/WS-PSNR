@@ -1,59 +1,146 @@
-# WS-PSNR 
+# WS-PSNR
 
-##For Linux user:
-in directory WS-PSNR/WS-PSNR
+[![License](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](LICENSE)
+[![Paper](https://img.shields.io/badge/IEEE%20SPL%202017-10.1109%2FLSP.2017.2720693-00629B.svg)](https://doi.org/10.1109/LSP.2017.2720693)
 
- $> make
+Reference C++ implementation of **WS-PSNR (Weighted-to-Spherically-Uniform Peak Signal-to-Noise Ratio)** for objective quality evaluation of 360-degree / omnidirectional video.
 
- $> ./main "Input parameters"
+WS-PSNR weights pixel-wise distortion in a planar projection according to each pixel's corresponding spherical surface area, so that equal areas on the viewing sphere contribute equally to distortion measurement. The metric was proposed by Zhejiang University and adopted in ISO/IEC MPEG / JVET standardization for omnidirectional video evaluation.
 
-##For Windows user:(VS2010 X64)
+![WS-PSNR Workflow](pic/003.PNG)
 
- click WS-PSNR.sln
- 
- main.exe "Input parameters"
+---
 
-![figure1](/pic/003.PNG)
+## Features
 
-WS-PSNR is a metric to evaluate the difference (quality) between two video clips in spherical domain. Here WS-PSNR is utilized as the objective quality metrics between the reference video X and the test video X’. WS-PSNR supports evaluating the quality of omnidirectional video in the meaning of sphere. Currently, it only supports video with YUV4:2:0 format and original and reconstructed videos shares the same format and resolution, as show in Figure 1, in which Video X’ means Video X with some distortion but the format of X’ and X is same. And we will release new versions of software to support more general cases. 
+- Evaluates omnidirectional video quality in the spherical domain for **YUV 4:2:0** sequences (**8-bit** and **10-bit** per sample) where reference and reconstructed videos share the same projection format and resolution.
+- Supports **8 common 360-degree projection formats**:
+  - Equirectangular Projection (ERP)
+  - Cubemap Projection (CMP): 3×2, 2×3, 6×1, 1×6, and T-shape layouts
+  - Icosahedron Projection (ISP)
+  - Octahedron Projection (OHP)
+- Cross-platform C++ implementation with 64-bit file offset support for large high-resolution (4K/8K+) YUV sequences on **Linux**, **macOS**, and **Windows**.
 
-#Input parameters
-##Mandatory:
-	(if you add the parameter “-help”:   It will give you a hint on how to use the software)
+---
 
--w:      Video width
+## Build
 
--h :     Video height
+### Linux / macOS
 
--n :     Number of frames
+```bash
+cd WS-PSNR
+make
+```
 
--o :     Original file
+This compiles `WS-PSNR/WS-PSNR/main.cpp` and produces the executable `WS-PSNR/main`.
 
--r:      Reconstructed file
+To clean build outputs:
 
-##Optional:
+```bash
+make clean
+```
 
--x:     Index of Image colorspace  defautdefault:  Index=1 (8bit/sample) 
-(Index=1: 8bit/sample  Index=2:10bit/sample)
+### Windows (Visual Studio)
 
--f:     Index of video format      default：Index=0 (Equirectangular)
+Open `WS-PSNR/WS-PSNR.sln` in Visual Studio (x64 configuration) and build `WS-PSNR.exe` / `main.exe`.
 
-![figure2](/pic/004.PNG)
+---
 
-##	Example
-### Calcultate WS-PSNR of original video A and reconstructed B with equirectangular format (4096 * 2048) for 100 frames (YUV420 8bit/sample)
+## Usage
 
--w 4096 -h 2048 -n 100 –o A.yuv -r B.yuv
+Run `./main -help` to print CLI usage hints.
 
-### Calcultate WS-PSNR of original video C and reconstructed D with Cubic with 2*3 type format (2048 * 3072) for 300 frames (YUV420 10bit/sample)
+```bash
+./main -w <width> -h <height> -n <frames> -o <original.yuv> -r <reconstructed.yuv> [-x <colorspace>] [-f <format>]
+```
 
--w 2048 -h 3072 -n 300 –x 2 -f 2 –o C.yuv –r D.yuv
+### Parameters
 
+#### Mandatory
 
-### Remarks
-Other formats can also be added to be evaluated using WS-PSNR if needed.
+| Flag | Description |
+| :--- | :--- |
+| `-w` | Video width (pixels) |
+| `-h` | Video height (pixels) |
+| `-n` | Number of frames to evaluate |
+| `-o` | Path to original (reference) YUV420 file |
+| `-r` | Path to reconstructed (test) YUV420 file |
 
+#### Optional
 
-###Yule Sun, Zhejiang University, sunyule@zju.edu.cn
-###Lu Yu,    Zhejiang University,     yul@zju.edu.cn
-###Ang Lu,   Zhejiang University, luangss@zju.edu.cn
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `-x` | `1` | Bit depth / sample format: `1` = 8-bit/sample, `2` = 10-bit/sample |
+| `-f` | `0` | Projection format index (see table below) |
+| `-help` | — | Print parameter help and exit |
+
+### Supported Projection Formats (`-f`)
+
+| Index | Format |
+| :---: | :--- |
+| `0` | Equirectangular (ERP) *(default)* |
+| `1` | Cubemap — 3×2 layout |
+| `2` | Cubemap — 2×3 layout |
+| `3` | Cubemap — 6×1 layout |
+| `4` | Cubemap — 1×6 layout |
+| `5` | Cubemap — T-shape layout |
+| `6` | Icosahedron (ISP) |
+| `7` | Octahedron (OHP) |
+
+![Projection Formats](pic/004.PNG)
+
+---
+
+## Examples
+
+### 1. Equirectangular (4096×2048, 100 frames, YUV 4:2:0 8-bit)
+
+```bash
+./main -w 4096 -h 2048 -n 100 -o A.yuv -r B.yuv
+```
+
+### 2. Cubemap 2×3 (2048×3072, 300 frames, YUV 4:2:0 10-bit)
+
+```bash
+./main -w 2048 -h 3072 -n 300 -x 2 -f 2 -o C.yuv -r D.yuv
+```
+
+> Additional projection formats can be integrated by adding the corresponding spherical area weighting formula in `getWeight()` inside [`WS-PSNR/WS-PSNR/main.cpp`](WS-PSNR/WS-PSNR/main.cpp).
+
+---
+
+## Citation
+
+If you use WS-PSNR in your research or benchmark, please cite our IEEE Signal Processing Letters paper:
+
+> Yule Sun, Ang Lu, and Lu Yu, **"Weighted-to-Spherically-Uniform Quality Evaluation for Omnidirectional Video,"** *IEEE Signal Processing Letters*, vol. 24, no. 9, pp. 1408–1412, Sept. 2017. DOI: [10.1109/LSP.2017.2720693](https://doi.org/10.1109/LSP.2017.2720693)
+
+```bibtex
+@article{sun2017wspsnr,
+  author  = {Sun, Yule and Lu, Ang and Yu, Lu},
+  title   = {Weighted-to-Spherically-Uniform Quality Evaluation for Omnidirectional Video},
+  journal = {IEEE Signal Processing Letters},
+  volume  = {24},
+  number  = {9},
+  pages   = {1408--1412},
+  year    = {2017},
+  month   = {sep},
+  doi     = {10.1109/LSP.2017.2720693}
+}
+```
+
+### Standardization Reference
+
+- Yule Sun, Ang Lu, and Lu Yu, *"WS-PSNR for 360 video quality evaluation,"* ISO/IEC JTC1/SC29/WG11, MPEG2016/M38551, May 2016, Geneva, Switzerland.
+
+---
+
+## Authors
+
+- **Yule Sun** — Zhejiang University (`sunyule@zju.edu.cn`)
+- **Ang Lu** — Zhejiang University (`luangss@zju.edu.cn`)
+- **Lu Yu** — Zhejiang University (`yul@zju.edu.cn`)
+
+## License
+
+This project is released under the [BSD 3-Clause License](LICENSE).
